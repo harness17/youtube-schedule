@@ -33,10 +33,41 @@ npm run build
 実動確認が必要な場合:
 
 ```powershell
-npm run dev
+npm run dev -- --remoteDebuggingPort 9222
 ```
 
 `better-sqlite3` の ABI mismatch を避けるため、直接 `electron .` や `npx electron` で起動しない。
+
+### 実動確認の手順（Electron の画面を操作する）
+
+Playwright MCP・ブラウザ拡張・組み込みブラウザは Electron のウィンドウに接続できない。「確認できない」で終えず、CDP で実機を操作する。
+
+- **dev 版はインストール版と同じユーザーデータ**（`%APPDATA%/youtube-schedule` の DB・設定・認証トークン）を使う。お気に入り解除・削除・設定変更などを試したら、確認後に必ず元へ戻し、戻したことをユーザーに報告する。戻せない操作（DB リセット・データ削除）は実機で試さない
+- シェル: `cdp.mjs` と `curl` は Git Bash、`Get-Process` / `Stop-Process` は PowerShell で実行する
+- 撮影ファイルはリポジトリ内に置かず、セッションの作業用一時ディレクトリ（Claude Code なら scratchpad）に保存する
+
+1. インストール版の YouTom（`YouTubeSchedule.exe`）が起動していないことを確認する。起動していると多重起動防止（`requestSingleInstanceLock`）で dev 版がすぐ終了するので、ユーザーに閉じてもらう（エージェントが勝手に終了させない）。閉じたと言われたら同じコマンドで何も出ないことを確かめてから次へ進み、確認が終わったら再起動してよいと伝える
+
+```powershell
+Get-Process YouTubeSchedule -ErrorAction SilentlyContinue
+```
+
+2. `npm run dev -- --remoteDebuggingPort 9222` をバックグラウンドで起動する。`| head` などでパイプしない（パイプが閉じるとアプリごと終了する）
+3. `curl -s http://127.0.0.1:9222/json/version` が応答するまで 3 秒おきに待つ。predev の better-sqlite3 再ビルドを含めて通常 1 分前後、2 分応答がなければ待つのをやめ、dev の出力ログ（バックグラウンドタスクの出力）から原因を確かめてユーザーに報告する
+4. `node scripts/cdp.mjs eval "<式>"` で操作・計測する。クリックは要素の `.click()`、位置は `getBoundingClientRect()` で数値として確認する。Git Bash から実行し、式全体を `"` で囲んで、式の中の文字列は `'` で書く（例: `node scripts/cdp.mjs eval "document.querySelector('.yt-tab--active')?.textContent"`）
+5. `node scripts/cdp.mjs shot <png>` で撮影し、Read で画像を開いて目視でも確認する。トーストのように数秒で消える表示は、クリック → 待機 → DOM 確認を 1 回の async な eval にまとめ、その直後に撮影する。幅による違いは `size <幅> 800` → 撮影 → `clear` で見る
+6. UI 変更では、正常系の操作・表示に加えて、複数幅（例: 700px / 1500px）、ダーク・ライト両テーマ、既存タブへの影響を見る。テーマは ⚙️ 設定の表示タブにあるダークモードのトグルを `.click()` で切り替え、確認後に元へ戻す（`data-theme` 属性の直接書き換えは React 側の状態が変わらず、カードなどの配色が切り替わらないため使わない）
+7. エラーを確認する（CLAUDE.md チェックリストの「コンソールにエラーが出ていない」に相当）
+   - 起動時: `node scripts/cdp.mjs console 5 reload`（再読み込みから 5 秒間の console の error / warning とページ例外）
+   - 操作時: `node scripts/cdp.mjs console 15 &` のように reload なしでバックグラウンド起動し、その 15 秒のあいだに操作の eval を実行してから `wait` で結果を見る（reload 付きでは操作中のエラーは拾えない）
+   - main プロセス（IPC handler など）: 例外は画面の console には出ず、dev の出力ログに出る。バックグラウンドタスクの出力に `Error` / `Unhandled` が増えていないかを見る（`disk_cache` や GPU の行は環境由来なので無視してよい）
+8. 終了時は起動したバックグラウンドタスクを止める（Claude Code なら TaskStop）。npm → electron-vite → electron と別プロセスに分かれているため、タスクを止めても `electron.exe` が残る。残ったもののうち実行パスがこのリポジトリ配下のものだけを PowerShell で停止する（他アプリの Electron は止めない）
+
+```powershell
+Get-Process electron -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\youtube-schedule\node_modules\electron\*' } | Stop-Process -Force
+```
+
+`npm run test` の pretest は better-sqlite3 のバイナリを Node 用に差し替えるため、dev 起動中に実行すると EPERM で止まる。テストの前に 8 の手順で dev を止める。`npm run build` も dev が使う `out/` を上書きするので dev を止めてから実行する（`npm run lint` は dev 起動中でも実行できる）。次に dev を起動すると predev が Electron 用に戻す。
 
 ## レビュー観点
 

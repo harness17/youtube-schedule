@@ -10,7 +10,7 @@ Codex と Claude Code で開発を分担するときの役割分担・merge ゲ�
 | 実装（小〜中タスク） | Codex | 1 タスク完結型の実装に強い |
 | 実装（広範囲・横断的） | Claude Code | 複数ファイル・契約変更を伴うもの |
 | 単体テスト追加 | Codex（実装と同時） | TDD 的に書きやすい |
-| 実動確認（`npm run dev`・ブラウザ操作） | Claude Code | Playwright MCP・electron 起動の検証主体 |
+| 実動確認（`npm run dev`・CDP での画面操作） | Claude Code | electron 起動と CDP 検証の主体 |
 | レビュー（コード読み） | 相互（作成者の反対側） | 相互チェックで盲点を拾う |
 | リリース作業 | Claude Code（`/release` スキル所有） | スキル統一 |
 | ハンドオフ更新 | 作業した側 | 完了直後に更新 |
@@ -48,10 +48,10 @@ Codex と Claude Code で開発を分担するときの役割分担・merge ゲ�
 
 ## 実動確認ゲート（補完）
 
-以下に該当する場合、Phase ① の前に Claude Code による Playwright 動作確認を必須とする。
+以下に該当する場合、Phase ① の前に Claude Code による実機の動作確認を必須とする。
 
 - DB マイグレーション（新規 migration ファイル追加）
 - UI 変更（タブ追加・コンポーネント変更・スタイル変更）
 - IPC handler の追加・変更
 
-確認は `deverop-after.md`（グローバル）のチェックリストに従う。
+確認方法は `project-collaboration-profile.md` の「実動確認の手順」（`--remoteDebuggingPort` + `scripts/cdp.mjs`）に従う。Playwright MCP は Electron に接続できないため使わない。確認観点は `deverop-after.md`（グローバル）のチェックリストに従う。
