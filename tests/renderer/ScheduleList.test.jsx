@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import ScheduleList from '../../src/renderer/components/ScheduleList.jsx'
+import { getScheduleNavItems } from '../../src/renderer/src/scheduleNavModel.js'
 
 beforeEach(() => {
   window.api = {
@@ -194,5 +195,41 @@ describe('ScheduleList', () => {
       />
     )
     expect(screen.getAllByTitle('このチャンネルの絞り込みを解除').length).toBe(3)
+  })
+})
+
+describe('getScheduleNavItems', () => {
+  it('ライブ・日付（初出順）・時刻未取得の順でナビ項目を作る', () => {
+    const items = getScheduleNavItems({
+      live: liveItems,
+      upcoming: [...upcomingItems, makeItem('feed1', 'upcoming', null)]
+    })
+    expect(items.map((i) => i.id)).toEqual([
+      'section-live',
+      'section-4月13日(月)',
+      'section-4月15日(水)',
+      'section-feed'
+    ])
+    expect(items[0].isLive).toBe(true)
+  })
+
+  it('ナビ項目の ID が本文セクションの ID と一致する', () => {
+    const { container } = render(<ScheduleList live={liveItems} upcoming={upcomingItems} />)
+    const items = getScheduleNavItems({ live: liveItems, upcoming: upcomingItems })
+    for (const { id } of items) {
+      expect(container.querySelector(`[id="${id}"]`)).not.toBeNull()
+    }
+  })
+
+  it('ピックアップモードでは対象外の日付をナビに出さない', () => {
+    const items = getScheduleNavItems({
+      live: [],
+      upcoming: [
+        { ...makeItem('fav', 'upcoming', '2026-04-13T12:00:00+09:00'), isFavorite: true },
+        makeItem('plain', 'upcoming', '2026-04-15T12:00:00+09:00')
+      ],
+      pickupOnly: true
+    })
+    expect(items.map((i) => i.label)).toEqual(['4月13日(月)'])
   })
 })

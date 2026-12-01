@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { ErrorBoundary } from '../components/ErrorBoundary.jsx'
 import ScheduleList from '../components/ScheduleList.jsx'
+import { getScheduleNavItems } from './scheduleNavModel.js'
+import DateNav from '../components/DateNav.jsx'
 import StatsTab from '../components/StatsTab.jsx'
 import PlaylistTab from '../components/PlaylistTab.jsx'
 import StatusBanners from '../components/StatusBanners.jsx'
@@ -50,6 +52,24 @@ export default function App() {
   const [reminderMinutes, setReminderMinutes] = useState(DEFAULT_REMINDER_MINUTES)
   const [pickupMode, setPickupMode] = useState(false)
   const [isSyncingChannels, setIsSyncingChannels] = useState(false)
+  const headerObserverRef = useRef(null)
+  const [headerSlotEl, setHeaderSlotEl] = useState(null)
+
+  // セクションへのジャンプ先が sticky ヘッダーの裏に隠れないよう、高さを scroll-padding-top 用の CSS 変数へ反映する。
+  // 起動直後は認証確認の早期 return でヘッダーが未描画のため、mount 時の useEffect ではなく要素出現時に呼ばれる callback ref で監視する
+  const stickyHeaderRef = useCallback((el) => {
+    headerObserverRef.current?.disconnect()
+    headerObserverRef.current = null
+    if (!el) return
+    const update = () => {
+      document.documentElement.style.setProperty('--sticky-header-h', `${el.offsetHeight}px`)
+    }
+    update()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    headerObserverRef.current = ro
+  }, [])
 
   useEffect(() => {
     window.api.getVersion().then((v) => setAppVersion(v))
@@ -301,6 +321,12 @@ export default function App() {
   const subColor = darkMode ? '#7878a0' : '#6060a0'
   const inputBg = darkMode ? '#16161e' : '#ffffff'
   const inputBorder = darkMode ? '#2a2a38' : '#dddde8'
+  const scheduleNavItems = getScheduleNavItems({
+    live: filteredLive,
+    upcoming: filteredUpcoming,
+    pinnedChannelIds,
+    pickupOnly: pickupMode
+  })
   const archiveHasActiveFilters =
     archiveFilters.channelIds.length > 0 || archiveFilters.period !== 'all'
 
@@ -386,223 +412,231 @@ export default function App() {
   return (
     <div
       style={{
-        maxWidth: '840px',
-        margin: '0 auto',
         padding: updateStatus ? '48px 16px 24px' : '16px 16px 24px',
         color: textColor,
         minHeight: '100vh'
       }}
     >
       <UpdateBanner status={updateStatus} onInstall={() => window.api.quitAndInstall()} />
-      <StatusBanners dbBroken={dbBroken} isOffline={isOffline} />
 
-      {/* ── ヘッダー行 1: タイトル・更新ボタン・設定 ── */}
-      <AppHeader
-        appVersion={appVersion}
-        isAuthenticated={isAuthenticated}
-        loading={loading}
-        textColor={textColor}
-        subColor={subColor}
-        onRefresh={refresh}
-        onOpenSettings={openSettings}
-      />
+      <div className="yt-sticky-header" ref={stickyHeaderRef}>
+        <StatusBanners dbBroken={dbBroken} isOffline={isOffline} />
 
-      {/* ── ヘッダー行 2: キーワード検索・チャンネルフィルター ── */}
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '14px', flexWrap: 'wrap' }}>
-        <div style={{ flex: 1, minWidth: '160px', position: 'relative' }}>
-          <span
-            style={{
-              position: 'absolute',
-              left: '10px',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: subColor,
-              fontSize: '13px',
-              pointerEvents: 'none',
-              lineHeight: 1
-            }}
-          >
-            🔍
-          </span>
-          <input
-            type="text"
-            placeholder="キーワード検索（タイトル・チャンネル名）"
-            value={searchQuery}
-            onChange={(e) => handleSearchQueryChange(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '8px 10px 8px 30px',
-              fontSize: '13px',
-              background: inputBg,
-              color: textColor,
-              border: `1px solid ${inputBorder}`,
-              borderRadius: '8px',
-              outline: 'none',
-              fontFamily: 'inherit'
-            }}
-          />
-        </div>
-        {activeTab !== 'archive' && tabChannels.length > 1 && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              border: `1px solid ${
-                selectedChannel !== 'all'
-                  ? darkMode
-                    ? 'rgba(0,194,255,0.5)'
-                    : 'rgba(0,150,200,0.45)'
-                  : inputBorder
-              }`,
-              borderRadius: '8px',
-              background: inputBg,
-              overflow: 'hidden'
-            }}
-          >
+        {/* ── ヘッダー行 1: タイトル・更新ボタン・設定 ── */}
+        <AppHeader
+          appVersion={appVersion}
+          isAuthenticated={isAuthenticated}
+          loading={loading}
+          textColor={textColor}
+          subColor={subColor}
+          onRefresh={refresh}
+          onOpenSettings={openSettings}
+        />
+
+        {/* ── ヘッダー行 2: キーワード検索・チャンネルフィルター ── */}
+        <div style={{ display: 'flex', gap: '8px', marginBottom: '14px', flexWrap: 'wrap' }}>
+          <div style={{ flex: 1, minWidth: '160px', position: 'relative' }}>
             <span
               style={{
-                padding: '7px 8px 7px 10px',
-                fontSize: '11px',
-                color: selectedChannel !== 'all' ? (darkMode ? '#00c2ff' : '#0099cc') : subColor,
-                whiteSpace: 'nowrap',
-                userSelect: 'none',
-                borderRight: `1px solid ${
-                  selectedChannel !== 'all'
-                    ? darkMode
-                      ? 'rgba(0,194,255,0.3)'
-                      : 'rgba(0,150,200,0.3)'
-                    : inputBorder
-                }`,
-                fontWeight: selectedChannel !== 'all' ? '600' : 'normal'
+                position: 'absolute',
+                left: '10px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: subColor,
+                fontSize: '13px',
+                pointerEvents: 'none',
+                lineHeight: 1
               }}
             >
-              チャンネル
+              🔍
             </span>
-            <select
-              value={selectedChannel}
-              onChange={(e) => setSelectedChannel(e.target.value)}
+            <input
+              type="text"
+              placeholder="キーワード検索（タイトル・チャンネル名）"
+              value={searchQuery}
+              onChange={(e) => handleSearchQueryChange(e.target.value)}
               style={{
-                padding: '7px 8px',
+                width: '100%',
+                padding: '8px 10px 8px 30px',
                 fontSize: '13px',
                 background: inputBg,
                 color: textColor,
-                border: 'none',
+                border: `1px solid ${inputBorder}`,
+                borderRadius: '8px',
                 outline: 'none',
-                cursor: 'pointer',
-                maxWidth: '160px',
-                fontFamily: 'inherit',
-                colorScheme: darkMode ? 'dark' : 'light'
+                fontFamily: 'inherit'
               }}
-            >
-              <option value="all">すべて</option>
-              {tabChannels.map(({ id, title, isPinned }) => (
-                <option key={id} value={id}>
-                  {isPinned ? '📌 ' : ''}
-                  {title}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-      </div>
-
-      {/* ── タブバー（ピル型）+ お気に入りセクションナビ ── */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'flex-start',
-          gap: '10px',
-          flexWrap: 'wrap',
-          marginBottom: '16px'
-        }}
-      >
-        <div className="yt-tabs" style={{ marginBottom: 0 }}>
-          {getVisibleTabs(isAuthenticated).map(({ key, label }) => (
-            <button
-              key={key}
-              onClick={() => handleTabChange(key)}
-              className={`yt-tab${activeTab === key ? ' yt-tab--active' : ''}`}
-            >
-              {label}
-              {key === 'missed' && missedBadgeCount > 0 && (
-                <span className="yt-tab-badge">{missedBadgeCount}</span>
-              )}
-            </button>
-          ))}
-        </div>
-        {activeTab === 'schedule' && (
-          <button
-            className={`yt-nav-btn${pickupMode ? ' yt-nav-btn--pickup' : ''}`}
-            title="お気に入り・お知らせ・優先チャンネルだけを表示"
-            onClick={() => setPickupMode((value) => !value)}
-            style={{ marginTop: '4px' }}
-          >
-            {pickupMode ? 'ピックアップ中' : 'ピックアップ'}
-          </button>
-        )}
-        {activeTab === 'archive' && (
-          <div style={{ paddingTop: '4px', flexShrink: 0 }}>
-            <ArchiveFilterBar
-              channels={tabChannels}
-              filters={archiveFilters}
-              sort={archiveSort}
-              onChangeFilters={setArchiveFilters}
-              onChangeSort={setArchiveSort}
-              onReset={resetArchiveFilters}
             />
           </div>
-        )}
-        {activeTab === 'missed' && (
-          <MissedSectionNav filteredMissed={filteredMissed} missedSections={missedSections} />
-        )}
-        {activeTab === 'favorites' && (
-          <FavoritesSectionNav
-            filteredFavorites={filteredFavorites}
-            favoriteSections={favoriteSections}
-          />
-        )}
-        {activeTab === 'favorites' && favoriteVideos.length > 0 && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              paddingTop: '4px',
-              flexShrink: 0,
-              flexWrap: 'wrap'
-            }}
-          >
-            <button
-              className={`yt-nav-btn${favoriteReorderMode ? ' yt-nav-btn--live' : ''}`}
-              disabled={Boolean(searchQuery.trim()) || selectedChannel !== 'all'}
-              onClick={() => {
-                setFavoriteReorderMode(!favoriteReorderMode)
+          {activeTab !== 'archive' && tabChannels.length > 1 && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                border: `1px solid ${
+                  selectedChannel !== 'all'
+                    ? darkMode
+                      ? 'rgba(0,194,255,0.5)'
+                      : 'rgba(0,150,200,0.45)'
+                    : inputBorder
+                }`,
+                borderRadius: '8px',
+                background: inputBg,
+                overflow: 'hidden'
               }}
             >
-              ↕ 並び替え
-            </button>
-            {favoriteReorderMode && (
-              <button
-                className="yt-nav-btn yt-nav-btn--save"
-                disabled={!favoriteOrderDirty || favoriteOrderSaving}
-                onClick={async () => {
-                  const ok = await saveFavoriteOrder()
-                  setToast(ok ? 'お気に入りの並び順を保存しました' : '並び順の保存に失敗しました')
+              <span
+                style={{
+                  padding: '7px 8px 7px 10px',
+                  fontSize: '11px',
+                  color: selectedChannel !== 'all' ? (darkMode ? '#00c2ff' : '#0099cc') : subColor,
+                  whiteSpace: 'nowrap',
+                  userSelect: 'none',
+                  borderRight: `1px solid ${
+                    selectedChannel !== 'all'
+                      ? darkMode
+                        ? 'rgba(0,194,255,0.3)'
+                        : 'rgba(0,150,200,0.3)'
+                      : inputBorder
+                  }`,
+                  fontWeight: selectedChannel !== 'all' ? '600' : 'normal'
                 }}
               >
-                {favoriteOrderSaving ? '保存中...' : '保存'}
-              </button>
-            )}
-            {(searchQuery.trim() || selectedChannel !== 'all') && (
-              <span style={{ fontSize: '12px', color: subColor }}>
-                並び替えは絞り込みを解除すると使えます
+                チャンネル
               </span>
-            )}
-            {favoriteReorderMode && favoriteOrderDirty && (
-              <span style={{ fontSize: '12px', color: subColor }}>未保存の変更があります</span>
-            )}
+              <select
+                value={selectedChannel}
+                onChange={(e) => setSelectedChannel(e.target.value)}
+                style={{
+                  padding: '7px 8px',
+                  fontSize: '13px',
+                  background: inputBg,
+                  color: textColor,
+                  border: 'none',
+                  outline: 'none',
+                  cursor: 'pointer',
+                  maxWidth: '160px',
+                  fontFamily: 'inherit',
+                  colorScheme: darkMode ? 'dark' : 'light'
+                }}
+              >
+                <option value="all">すべて</option>
+                {tabChannels.map(({ id, title, isPinned }) => (
+                  <option key={id} value={id}>
+                    {isPinned ? '📌 ' : ''}
+                    {title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+
+        {/* ── タブバー（ピル型）+ お気に入りセクションナビ ── */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '10px',
+            flexWrap: 'wrap',
+            marginBottom: '16px'
+          }}
+        >
+          <div className="yt-tabs" style={{ marginBottom: 0 }}>
+            {getVisibleTabs(isAuthenticated).map(({ key, label }) => (
+              <button
+                key={key}
+                onClick={() => handleTabChange(key)}
+                className={`yt-tab${activeTab === key ? ' yt-tab--active' : ''}`}
+              >
+                {label}
+                {key === 'missed' && missedBadgeCount > 0 && (
+                  <span className="yt-tab-badge">{missedBadgeCount}</span>
+                )}
+              </button>
+            ))}
           </div>
+          {activeTab === 'schedule' && (
+            <button
+              className={`yt-nav-btn${pickupMode ? ' yt-nav-btn--pickup' : ''}`}
+              title="お気に入り・お知らせ・優先チャンネルだけを表示"
+              onClick={() => setPickupMode((value) => !value)}
+              style={{ marginTop: '4px' }}
+            >
+              {pickupMode ? 'ピックアップ中' : 'ピックアップ'}
+            </button>
+          )}
+          {activeTab === 'archive' && (
+            <div style={{ paddingTop: '4px', flexShrink: 0 }}>
+              <ArchiveFilterBar
+                channels={tabChannels}
+                filters={archiveFilters}
+                sort={archiveSort}
+                onChangeFilters={setArchiveFilters}
+                onChangeSort={setArchiveSort}
+                onReset={resetArchiveFilters}
+              />
+            </div>
+          )}
+          {activeTab === 'missed' && (
+            <MissedSectionNav filteredMissed={filteredMissed} missedSections={missedSections} />
+          )}
+          {activeTab === 'favorites' && (
+            <FavoritesSectionNav
+              filteredFavorites={filteredFavorites}
+              favoriteSections={favoriteSections}
+            />
+          )}
+          {activeTab === 'favorites' && favoriteVideos.length > 0 && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                paddingTop: '4px',
+                flexShrink: 0,
+                flexWrap: 'wrap'
+              }}
+            >
+              <button
+                className={`yt-nav-btn${favoriteReorderMode ? ' yt-nav-btn--live' : ''}`}
+                disabled={Boolean(searchQuery.trim()) || selectedChannel !== 'all'}
+                onClick={() => {
+                  setFavoriteReorderMode(!favoriteReorderMode)
+                }}
+              >
+                ↕ 並び替え
+              </button>
+              {favoriteReorderMode && (
+                <button
+                  className="yt-nav-btn yt-nav-btn--save"
+                  disabled={!favoriteOrderDirty || favoriteOrderSaving}
+                  onClick={async () => {
+                    const ok = await saveFavoriteOrder()
+                    setToast(ok ? 'お気に入りの並び順を保存しました' : '並び順の保存に失敗しました')
+                  }}
+                >
+                  {favoriteOrderSaving ? '保存中...' : '保存'}
+                </button>
+              )}
+              {(searchQuery.trim() || selectedChannel !== 'all') && (
+                <span style={{ fontSize: '12px', color: subColor }}>
+                  並び替えは絞り込みを解除すると使えます
+                </span>
+              )}
+              {favoriteReorderMode && favoriteOrderDirty && (
+                <span style={{ fontSize: '12px', color: subColor }}>未保存の変更があります</span>
+              )}
+            </div>
+          )}
+        </div>
+
+        {activeTab === 'schedule' && scheduleNavItems.length > 1 && (
+          <DateNav navItems={scheduleNavItems} />
         )}
+
+        {/* インサイト・プレイリストは選択状態を各タブ内部で持つため、状態は動かさずここへポータルで描画させる */}
+        <div className="yt-header-slot" ref={setHeaderSlotEl} />
       </div>
 
       {/* ── 新着動画タブ（簡易モード） ── */}
@@ -683,6 +717,7 @@ export default function App() {
           onDeleteChannel={handleStatsDeleteChannel}
           onSyncNow={() => handleSyncChannelsNow({ reloadStatsAfter: true })}
           syncing={isSyncingChannels}
+          headerSlot={headerSlotEl}
         />
       )}
 
@@ -716,6 +751,7 @@ export default function App() {
           onMarkViewed={handleMarkViewed}
           onTogglePin={handleTogglePin}
           onToast={setToast}
+          headerSlot={headerSlotEl}
         />
       )}
 

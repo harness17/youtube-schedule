@@ -1,18 +1,6 @@
 import PropTypes from 'prop-types'
 import ScheduleCard from './ScheduleCard.jsx'
-
-const TZ = 'Asia/Tokyo'
-
-function getDateKey(isoString) {
-  if (!isoString) return '時刻未取得'
-  const d = new Date(isoString)
-  return d.toLocaleDateString('ja-JP', {
-    timeZone: TZ,
-    month: 'long',
-    day: 'numeric',
-    weekday: 'short'
-  })
-}
+import { getDateKey, toAnchorId, filterPickup } from '../src/scheduleNavModel.js'
 
 function groupByDate(items) {
   const groups = {}
@@ -31,15 +19,6 @@ function getSortedGroupEntries(groups, items) {
     if (!seen.includes(key)) seen.push(key)
   }
   return seen.map((key) => [key, groups[key]])
-}
-
-function toAnchorId(label) {
-  return 'section-' + label.replace(/\s/g, '-')
-}
-
-function scrollToSection(id) {
-  const el = document.getElementById(id)
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 function getStartTime(item) {
@@ -64,10 +43,6 @@ function compareByPriorityThenTime(a, b, pinnedChannelIds, { descending = false 
   return String(a.id).localeCompare(String(b.id))
 }
 
-function isPickupItem(item, pinnedChannelIds) {
-  return Boolean(item.isFavorite || item.isNotify || pinnedChannelIds.has(item.channelId))
-}
-
 export default function ScheduleList({
   live = [],
   upcoming = [],
@@ -80,12 +55,8 @@ export default function ScheduleList({
   onFilterChannel,
   isChannelFiltered = () => false
 }) {
-  const displayLive = pickupOnly
-    ? live.filter((item) => isPickupItem(item, pinnedChannelIds))
-    : live
-  const displayUpcoming = pickupOnly
-    ? upcoming.filter((item) => isPickupItem(item, pinnedChannelIds))
-    : upcoming
+  const displayLive = filterPickup(live, pinnedChannelIds, pickupOnly)
+  const displayUpcoming = filterPickup(upcoming, pinnedChannelIds, pickupOnly)
   const isEmpty = displayLive.length === 0 && displayUpcoming.length === 0
 
   if (isEmpty) {
@@ -116,37 +87,8 @@ export default function ScheduleList({
     ]
   )
 
-  const navItems = [
-    ...(displayLive.length > 0
-      ? [{ label: 'ライブ配信中', id: 'section-live', isLive: true }]
-      : []),
-    ...sortedEntries.map(([dateLabel]) => ({
-      label: dateLabel,
-      id: toAnchorId(dateLabel),
-      isLive: false
-    })),
-    ...(sortedFeedItems.length > 0
-      ? [{ label: '時刻未取得', id: 'section-feed', isLive: false }]
-      : [])
-  ]
-
   return (
     <div>
-      {navItems.length > 1 && (
-        <nav className="yt-nav">
-          {navItems.map(({ label, id, isLive }) => (
-            <button
-              key={id}
-              onClick={() => scrollToSection(id)}
-              className={`yt-nav-btn${isLive ? ' yt-nav-btn--live' : ''}`}
-            >
-              {isLive ? '🔴 ' : ''}
-              {label}
-            </button>
-          ))}
-        </nav>
-      )}
-
       {displayLive.length > 0 && (
         <div id="section-live" style={{ marginBottom: '24px' }}>
           <div className="yt-section-label" style={{ color: darkMode ? '#ff4466' : '#e8001c' }}>
