@@ -4,7 +4,8 @@ on:
   push:
     branches: [master, develop]
   pull_request:
-    branches: [master]
+    # feature → develop の PR も merge 前に lint・test を通すため develop を含める
+    branches: [master, develop]
 
 jobs:
   lint-and-test:
