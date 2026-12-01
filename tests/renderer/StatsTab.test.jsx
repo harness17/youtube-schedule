@@ -41,6 +41,20 @@ describe('StatsTab', () => {
     expect(screen.getByText('視聴済みの推し配信はありません')).toBeInTheDocument()
   })
 
+  it('headerSlot を渡すとセクションタブをそこへ描画し、切り替えは本文に反映される', () => {
+    const slot = document.createElement('div')
+    document.body.appendChild(slot)
+    const { container } = render(<StatsTab stats={baseStats} headerSlot={slot} />)
+
+    const nav = screen.getByRole('navigation', { name: 'インサイトのセクション' })
+    expect(slot).toContainElement(nav)
+    expect(container.querySelector('.yt-stats-subnav')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /沈黙チャンネル/ }))
+    expect(container).toHaveTextContent('60日以上活動のないチャンネルはありません')
+    slot.remove()
+  })
+
   it('shows sync-now button in silent section and calls onSyncNow', () => {
     const onSyncNow = vi.fn()
     render(<StatsTab stats={baseStats} onSyncNow={onSyncNow} syncing={false} />)

@@ -398,16 +398,73 @@ body {
   cursor: pointer;
 }
 
-/* ===== NAV (ScheduleList) ===== */
+/* ===== STICKY HEADER ===== */
+.yt-sticky-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--bg);
+  /* 親コンテナの左右 padding(16px) まで背景を広げる。広げないとライブカードの光彩が左右の余白に透けて見える */
+  margin: 0 -16px 8px;
+  padding: 4px 16px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* セクションジャンプ（scrollIntoView）の到達位置を sticky ヘッダーの下にずらす */
+html {
+  scroll-padding-top: calc(var(--sticky-header-h, 0px) + 8px);
+}
+
+/* インサイト・プレイリストがポータルで描画する差し込み口。空のときは余白を作らない */
+.yt-header-slot {
+  margin-top: -6px;
+}
+
+.yt-header-slot:empty {
+  display: none;
+}
+
+/* ===== NAV（ヘッダー内の日付ナビ） ===== */
+.yt-nav-shell {
+  margin-top: -6px;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
 .yt-nav {
+  flex: 1;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 20px;
   padding: 10px 12px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
+  overflow: hidden;
+}
+
+.yt-nav--collapsed {
+  max-height: 44px;
+}
+
+.yt-nav-toggle {
+  flex-shrink: 0;
+  align-self: stretch;
+  padding: 0 10px;
+  min-width: 36px;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--sub);
+  cursor: pointer;
+  font-family: inherit;
+  transition: opacity 0.12s;
+}
+
+.yt-nav-toggle:hover {
+  opacity: 0.75;
 }
 
 .yt-nav-btn {
@@ -854,24 +911,43 @@ body {
 }
 
 .playlist-header {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
-  padding: 12px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
 }
 
-.playlist-title-block {
-  min-width: 0;
+.playlist-header h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  white-space: nowrap;
 }
 
-.playlist-title-block h2 {
-  margin: 0 0 4px;
+.playlist-header select {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--input-border);
+  border-radius: 7px;
+  background: var(--input-bg);
   color: var(--text);
-  font-size: 16px;
-  line-height: 1.35;
+  font: inherit;
+  font-size: 13px;
+}
+
+.playlist-header .playlist-meta {
+  white-space: nowrap;
+}
+
+.playlist-help-icon {
+  color: var(--sub);
+  font-size: 13px;
+  cursor: help;
 }
 
 .playlist-meta,
@@ -885,22 +961,6 @@ body {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-}
-
-.playlist-picker {
-  display: grid;
-  width: 100%;
-  gap: 6px;
-}
-
-.playlist-picker select {
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--input-border);
-  border-radius: 8px;
-  background: var(--input-bg);
-  color: var(--text);
-  font: inherit;
 }
 
 .playlist-primary-btn,
