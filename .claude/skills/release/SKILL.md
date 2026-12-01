@@ -97,7 +97,7 @@ git push origin master develop --tags
 
 > ⚠️ **手動で `gh release create` しないこと。** Release ワークフローがタグ push を検知し、**draft** リリースを自動作成してアセット（exe / latest.yml）を添付する。
 > 手動で公開済みリリースを先に作ると、アセットがアップロードされ終わるまでの数分間「`latest.yml` が無い公開リリース」が露出し、起動中アプリの自動更新チェックが **404（UPDATE_CHECK_FAILED）** になる。
-> リリースは Step 8 でノート確定後に人間が `--draft=false` で公開する。
+> 公開は手順 8 で、ノートを入れた draft を `--draft=false` にして行う。ユーザーがリリースを指示していれば、手順 8 の公開条件を満たしたうえでエージェントが公開する。
 
 ### 7. CI と Release ワークフローの完了を確認する
 
@@ -140,6 +140,19 @@ gh run view <run-id> --log-failed 2>&1 | tail -60
 ### 8. リリースノートを書いて公開
 
 Release ワークフロー（`.github/workflows/release.yml`）はタグ push 時に **draft 状態の GitHub Release** を自動作成する。このステップはその draft に本文を入れて `--draft=false` で公開する作業。
+
+公開すると起動中の YouTom に自動更新が届く。次の条件をすべて満たしたときだけ、エージェントが公開してよい。
+
+- ユーザーがこのリリース（バージョン番号を含む）を明示的に指示している（「準備して」「下書きまで」など公開を含まない指示なら、ノートを入れた draft で止めてユーザーに渡す）
+- 手順 7 の CI と Release ワークフローがどちらも成功している
+- draft にインストーラー（`*-setup.exe`）と `latest.yml` が添付されている（`gh release view vX.X.X --json isDraft,assets`）
+
+公開後は、自動更新が参照する `latest.yml` が新しいバージョンを指していることを確かめて報告する。
+
+```bash
+gh release download vX.X.X --pattern latest.yml --dir <作業用の一時ディレクトリ> --clobber
+head -1 <作業用の一時ディレクトリ>/latest.yml   # version: X.X.X
+```
 
 `release-checklist.md` の「リリースノートの作成」ルールに従い、ユーザー視点で内容を整理する。
 コミット差分は以下で取得する（`A..B` は「B に含まれ A に含まれない」の意）：

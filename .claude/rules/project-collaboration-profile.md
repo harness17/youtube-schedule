@@ -18,7 +18,7 @@
 | SQLite migration、DB cleanup、retention policy 変更 | Claude Code が設計・migration、Codex は呼び出し側やテスト修正 |
 | YouTube API quota や自動 polling を変える変更 | Claude Code + user |
 | UI 実動確認、Electron 起動、配布前確認 | 実装者がセルフ確認し、反対側がレビュー |
-| release / publish / store package / SmartScreen 判断 | user |
+| release / publish / store package / SmartScreen 判断 | user（リリースを指示された後の公開作業は `/release` 手順 8 の条件下で Claude Code が行う） |
 
 ## Verify コマンド
 
