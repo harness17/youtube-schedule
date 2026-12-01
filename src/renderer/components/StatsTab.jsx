@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import PropTypes from 'prop-types'
 import ScheduleCard from './ScheduleCard.jsx'
 
@@ -76,7 +77,8 @@ export default function StatsTab({
   onTogglePin,
   onDeleteChannel,
   onSyncNow,
-  syncing = false
+  syncing = false,
+  headerSlot = null
 }) {
   const [activeSection, setActiveSection] = useState('unwatched')
   const [activeViewingSection, setActiveViewingSection] = useState(VIEWING_SECTIONS[0].key)
@@ -111,21 +113,25 @@ export default function StatsTab({
     viewing: viewingChannelCount
   }
 
+  const subnav = (
+    <nav className="yt-stats-subnav" aria-label="インサイトのセクション">
+      {SECTIONS.map(({ key, label }) => (
+        <button
+          key={key}
+          type="button"
+          className={`yt-stats-subnav-btn${activeSection === key ? ' is-active' : ''}`}
+          onClick={() => setActiveSection(key)}
+        >
+          <span>{label}</span>
+          <span className="yt-stats-subnav-count">{counts[key]}</span>
+        </button>
+      ))}
+    </nav>
+  )
+
   return (
     <div className="yt-stats">
-      <nav className="yt-stats-subnav" aria-label="インサイトのセクション">
-        {SECTIONS.map(({ key, label }) => (
-          <button
-            key={key}
-            type="button"
-            className={`yt-stats-subnav-btn${activeSection === key ? ' is-active' : ''}`}
-            onClick={() => setActiveSection(key)}
-          >
-            <span>{label}</span>
-            <span className="yt-stats-subnav-count">{counts[key]}</span>
-          </button>
-        ))}
-      </nav>
+      {headerSlot ? createPortal(subnav, headerSlot) : subnav}
 
       {activeSection === 'unwatched' && (
         <section className="yt-stats-section">
@@ -439,5 +445,6 @@ StatsTab.propTypes = {
   onTogglePin: PropTypes.func,
   onDeleteChannel: PropTypes.func,
   onSyncNow: PropTypes.func,
+  headerSlot: PropTypes.instanceOf(Element),
   syncing: PropTypes.bool
 }

@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import PropTypes from 'prop-types'
 import ScheduleCard from './ScheduleCard.jsx'
 import { playlistErrorCode, playlistErrorMessage, usePlaylist } from '../hooks/usePlaylist.js'
+
+const PLAYLIST_HELP = '「後で見る」「高評価動画」は YouTube 仕様により取得できません'
 
 function formatRelativeTime(ts) {
   if (!ts) return '未取得'
@@ -26,7 +29,8 @@ export default function PlaylistTab({
   onToggleFavorite,
   onMarkViewed,
   onTogglePin,
-  onToast
+  onToast,
+  headerSlot = null
 }) {
   const {
     config,
@@ -208,42 +212,48 @@ export default function PlaylistTab({
   const selectedId = config?.playlistId ?? ''
   const playlistSelectDisabled = playlistLoading || savingConfig || !isAuthenticated
 
+  const pickerBar = (
+    <div className="playlist-header">
+      <h2>📂 プレイリスト</h2>
+      <select
+        aria-label="取得するプレイリスト"
+        value={selectedId}
+        disabled={playlistSelectDisabled}
+        onChange={handlePlaylistChange}
+      >
+        <option value="">
+          {!isAuthenticated
+            ? 'ログインしてください'
+            : playlistLoading
+              ? '読み込み中...'
+              : 'プレイリストを選択'}
+        </option>
+        {playlists.map((playlist) => (
+          <option key={playlist.id} value={playlist.id}>
+            {playlist.title} ({playlist.itemCount ?? 0}件)
+          </option>
+        ))}
+      </select>
+      <span className="playlist-meta">
+        {configured
+          ? `${activeVideos.length}件 / 最終取得: ${formatRelativeTime(config.lastSyncedAt)}`
+          : '未設定'}
+      </span>
+      {/* ヘッダーを1行に収めるため、補足は常時表示せずホバーで読める形にする */}
+      <span
+        className="playlist-help-icon"
+        role="img"
+        aria-label={PLAYLIST_HELP}
+        title={PLAYLIST_HELP}
+      >
+        ⓘ
+      </span>
+    </div>
+  )
+
   return (
     <div className="playlist-tab" data-theme={darkMode ? 'dark' : 'light'}>
-      <div className="playlist-header">
-        <div className="playlist-title-block">
-          <h2>📂 プレイリスト</h2>
-        </div>
-        <div className="playlist-picker">
-          <select
-            aria-label="取得するプレイリスト"
-            value={selectedId}
-            disabled={playlistSelectDisabled}
-            onChange={handlePlaylistChange}
-          >
-            <option value="">
-              {!isAuthenticated
-                ? 'ログインしてください'
-                : playlistLoading
-                  ? '読み込み中...'
-                  : 'プレイリストを選択'}
-            </option>
-            {playlists.map((playlist) => (
-              <option key={playlist.id} value={playlist.id}>
-                {playlist.title} ({playlist.itemCount ?? 0}件)
-              </option>
-            ))}
-          </select>
-          <div className="playlist-help">
-            ※「後で見る」「高評価動画」は YouTube 仕様により取得できません
-          </div>
-          <div className="playlist-meta">
-            {configured
-              ? `${activeVideos.length}件 / 最終取得: ${formatRelativeTime(config.lastSyncedAt)}`
-              : '未設定'}
-          </div>
-        </div>
-      </div>
+      {headerSlot ? createPortal(pickerBar, headerSlot) : pickerBar}
 
       {errorMessage && <div className="playlist-error">{errorMessage}</div>}
       {!isAuthenticated && <div className="playlist-error">ログインしてください</div>}
@@ -320,5 +330,6 @@ PlaylistTab.propTypes = {
   onToggleFavorite: PropTypes.func,
   onMarkViewed: PropTypes.func,
   onTogglePin: PropTypes.func,
-  onToast: PropTypes.func
+  onToast: PropTypes.func,
+  headerSlot: PropTypes.instanceOf(Element)
 }

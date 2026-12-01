@@ -71,15 +71,38 @@ beforeEach(() => {
 })
 
 describe('PlaylistTab', () => {
+  it('headerSlot を渡すと選択・件数・最終取得の1行バーをそこへ描画し、選択も効く', async () => {
+    const slot = document.createElement('div')
+    document.body.appendChild(slot)
+    const { container } = renderTab({ headerSlot: slot })
+
+    const select = await screen.findByLabelText('取得するプレイリスト')
+    const bar = slot.querySelector('.playlist-header')
+    expect(bar).not.toBeNull()
+    expect(bar).toContainElement(select)
+    expect(bar).toContainElement(await screen.findByText(/最終取得:/))
+    expect(container.querySelector('.playlist-header')).toBeNull()
+    expect(screen.getByText('プレイリスト動画')).toBeInTheDocument()
+
+    fireEvent.change(select, { target: { value: 'PL_NEW' } })
+    await waitFor(() =>
+      expect(window.api.playlist.setConfig).toHaveBeenCalledWith(
+        expect.objectContaining({ playlistId: 'PL_NEW' })
+      )
+    )
+    slot.remove()
+  })
+
   it('renders imported playlist videos with a compact playlist selector', async () => {
     renderTab()
 
     expect(await screen.findByRole('heading', { name: '📂 プレイリスト' })).toBeInTheDocument()
     expect(screen.getByLabelText('取得するプレイリスト')).toHaveValue('PL_TEST')
     expect(
-      screen.getByText('※「後で見る」「高評価動画」は YouTube 仕様により取得できません')
+      screen.getByTitle('「後で見る」「高評価動画」は YouTube 仕様により取得できません')
     ).toBeInTheDocument()
-    expect(screen.getByText(/最終取得:/)).toBeInTheDocument()
+    // 削除済み（isRemovedFromPlaylist）動画は件数に含めない
+    expect(await screen.findByText('1件 / 最終取得: たった今')).toBeInTheDocument()
     expect(screen.getByText('プレイリスト動画')).toBeInTheDocument()
     expect(screen.getByText('削除済み動画')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /取得/ })).not.toBeInTheDocument()
