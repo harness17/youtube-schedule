@@ -142,6 +142,13 @@ npm run dev   # predev で electron-rebuild が自動実行される
 
 master への直接コミット禁止。
 
+### Pull Request の向き先
+
+- feature/xxx の PR は **base を develop** にする（`gh pr create --base develop`）。GitHub のデフォルトブランチも develop
+- master 向けの PR・マージはリリース時の develop → master だけ
+- ユーザーが master への直接マージを指示した場合も、上記の流れから外れることを先に伝えてから進める
+- CI は develop / master どちら向けの PR でも走る。PR は CI 成功を確認してからマージする
+
 ## 共同開発ハーネス（Codex × Claude Code）
 
 このリポジトリは Codex と Claude Code が共同で開発する。Codex は作業開始時に `CLAUDE_CODE_HANDOFF.md` の最新セクションを読み、`.agents/skills/implement-task/SKILL.md` と `.claude/rules/project-collaboration-profile.md` に従って作業する。
