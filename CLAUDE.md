@@ -155,11 +155,13 @@ npm run build   # Vite ビルドエラーが出ないこと
 
 ## 実動確認（機能追加・DB変更時）
 
-新機能追加や DB マイグレーションを伴うコミットの後は、必ず `npm run dev` でアプリを起動して実動確認を行う。
+新機能追加や DB マイグレーションを伴うコミットの後は、必ずアプリを起動して実動確認を行う。
 
 ```bash
-npm run dev   # predev で electron-rebuild が自動実行される
+npm run dev -- --remoteDebuggingPort 9222   # predev で electron-rebuild が自動実行される
 ```
+
+画面の操作・計測・撮影は `node scripts/cdp.mjs` で行う（Playwright MCP は Electron に接続できない）。手順・終了時の後片付け・テストとの競合（EPERM）は `.claude/rules/project-collaboration-profile.md` の「実動確認の手順」に従う。
 
 ⚠️ `electron .` や `npx electron` で直接起動すると better-sqlite3 の ABI ミスマッチが発生する。**必ず `npm run dev` を使うこと。**
 
@@ -169,7 +171,7 @@ npm run dev   # predev で electron-rebuild が自動実行される
 - [ ] 「予定・ライブ」タブが正常に表示される
 - [ ] 新しいタブ（見逃し / アーカイブ / お気に入り）が表示・切り替えできる
 - [ ] ⭐ / ✓ / 📌 ボタンが期待通りに動作する
-- [ ] コンソールにエラーが出ていない（Ctrl+Shift+I で確認）
+- [ ] コンソールにエラーが出ていない（`node scripts/cdp.mjs console 5 reload` で確認）
 
 ## ブランチ戦略
 
@@ -185,6 +187,7 @@ master への直接コミット禁止。
 - master 向けの PR・マージはリリース時の develop → master だけ（手順は `/release` スキル）
 - ユーザーが master への直接マージを指示した場合も、上記の流れから外れることを先に伝えてから進める
 - CI は develop / master どちら向けの PR でも走る。PR は CI 成功を確認してからマージする
+- 例外: リリース作業（README・バージョン更新のコミット、リリース後の develop 同期）は `/release` の手順で develop へ直接コミット・push する
 
 ## 共同開発ハーネス（Codex × Claude Code）
 

@@ -25,6 +25,9 @@ feature/xxx → develop → master（リリース時のみ）
 - 開発は `develop` または `feature/xxx` で行う
 - リリース時のみ develop → master にマージ
 - master への直接コミット禁止
+- 例外: このスキルの README・バージョン更新コミット（手順 3・4）と develop 同期（手順 10）は develop へ直接コミット・push する。通常の機能開発は feature/xxx → develop 向け PR
+
+コミットメッセージ末尾の `<Co-Authored-By 行>` は、その時点でシステムが指定する Co-Authored-By 行に置き換える（モデル名を直書きしない）。
 
 ---
 
@@ -47,6 +50,9 @@ feature/xxx → develop → master（リリース時のみ）
 `/verify` スキルを実行して lint・test・build がすべてパスすることを確認する。
 失敗があればリリース作業に進まない。
 
+続けて `/perf-review` でパフォーマンス改善候補を確認する。高・中優先度の指摘があれば修正してから `/verify` をやり直す。
+`/perf-review` スキルが使えない環境では、前回のリリースタグからの差分（`git diff <前回のタグ>..develop -- src/renderer`、例: `git diff v1.24.1..develop -- src/renderer`）で、描画のたびに走る重い処理・ループ内の計測や DOM 操作・不要な再描画が増えていないかを手で確認し、確認した内容をユーザーに報告する。
+
 ### 3. README 機能一覧の更新
 
 `README.md` の「機能」セクションを確認し、今回のリリースで追加・変更した機能を反映する。
@@ -58,7 +64,7 @@ feature/xxx → develop → master（リリース時のみ）
 git add README.md
 git commit -m "docs: README に vX.X.X の変更内容を反映
 
-Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>"
+<Co-Authored-By 行>"
 ```
 
 ### 4. package.json のバージョンを更新
@@ -69,7 +75,7 @@ Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>"
 git add package.json
 git commit -m "chore: bump version to X.X.X
 
-Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>"
+<Co-Authored-By 行>"
 ```
 
 ### 5. develop → master マージ
@@ -79,7 +85,7 @@ git checkout master
 git pull origin master   # リモートと乖離していないか確認
 git merge --no-ff develop -m "Release vX.X.X
 
-Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>"
+<Co-Authored-By 行>"
 ```
 
 ### 6. タグ作成 → push
@@ -165,16 +171,61 @@ EOF
 
 ### 10. develop との同期
 
-master に README 更新などがあれば develop に戻す：
+リリースのたびに必ず実行する（master にはリリース用のマージコミットが増えているため）。develop へ直接コミット・push する（ブランチ戦略の例外）。
 
 ```bash
 git checkout develop
 git merge --no-ff master -m "chore: sync develop with master (vX.X.X)
 
-Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>"
+<Co-Authored-By 行>"
 git push origin develop
-git checkout master
 ```
+
+この後は develop にいる状態で手順 11 に進む（日常の開発も develop で行う）。
+
+### 11. マージ済み feature ブランチの削除
+
+`origin/develop` に取り込み済みの `feature/*` ブランチを片付ける。今回のリリース分に限らず、以前に取り込まれて残っているものも対象にする。コマンドは Git Bash で実行する（PowerShell では動かない）。
+
+1. 最新化し、開いている PR の元ブランチ（消さないもの）を確認する
+
+```bash
+git fetch origin --prune
+open_heads=$(gh pr list --state open --limit 200 --json headRefName --jq '.[].headRefName')
+echo "開いている PR の元ブランチ: $open_heads"
+```
+
+2. ローカル・リモートの `feature/*` を、同じ基準（`origin/develop`）で判定する
+
+```bash
+current=$(git branch --show-current)
+# develop の本流（first-parent）上のコミット。ここを指すブランチはまだ独自のコミットが無い
+mainline=$(git rev-list --first-parent origin/develop)
+for b in $(git for-each-ref --format='%(refname:short)' refs/heads/feature refs/remotes/origin/feature); do
+  name=${b#origin/}
+  if echo "$open_heads" | grep -qx "$name"; then echo "KEEP(open PR)  $b"
+  elif [ "$b" = "$current" ]; then echo "KEEP(current)  $b"
+  elif echo "$mainline" | grep -qx "$(git rev-parse "$b")"; then echo "KEEP(new)      $b"
+  elif git merge-base --is-ancestor "$b" origin/develop; then echo "DELETE         $b"
+  else echo "KEEP(unmerged) $b"; fi
+done
+# feature/ 以外で取り込み済みの作業ブランチ（報告用。消さない）
+git branch --merged origin/develop --format='%(refname:short)' | grep -vE '^(develop|master|feature/)'
+```
+
+- `KEEP(new)`: develop の本流上のコミットを指している＝作ったあと独自のコミットが無いブランチ。リリースのコミットで develop が先へ進んでいても、本流上にあるので取り込み済みとは扱わない（このリポジトリのマージは `--no-ff` なので、取り込み済みの feature のコミットは本流ではなくマージの 2 本目の親の側にある）
+- `KEEP(current)`: 今いるブランチ。`KEEP(open PR)`: 開いている PR（向き先は問わない）の元ブランチ
+
+3. `DELETE` の一覧をユーザーに見せて確認を取り、了承されたものだけを 1 本ずつ消す。リモートを先に消してからローカルを消す（追跡先が先に消えていれば、ローカルの `-d` は develop を基準に判定される）
+
+```bash
+git push origin --delete feature/xxx   # リモート。origin/ を外した名前で指定
+git fetch origin --prune
+git branch -d feature/xxx              # ローカル。-D は使わない（未マージなら拒否される）
+```
+
+- `KEEP(unmerged)` `KEEP(new)` `KEEP(open PR)` と、`feature/` 以外の取り込み済みブランチ（`codex/*` など）は消さずに一覧をユーザーへ報告する。`feature/` 以外を消すかどうかはユーザーに任せる
+- それでも `git branch -d` が「not yet merged to refs/remotes/origin/…」で止まったときは、手順 2 で `DELETE` 判定だったことを確かめてから、`git branch --unset-upstream feature/xxx` の後にもう一度 `-d` を実行する
 
 ---
 

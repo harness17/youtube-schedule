@@ -11,6 +11,7 @@
 
 `/perf-review` を実行してパフォーマンス改善候補を確認する。
 高・中優先度の指摘がある場合は修正してから `/verify` を再実行する。
+`/perf-review` が使えない環境での代替手順は `/release` スキルの手順 2 に従う。
 
 ---
 
@@ -73,7 +74,7 @@
 {ターゲットへの一言} 👇
 https://github.com/harness17/youtube-schedule
 
-#個人開発 #Electron #YouTube #個人開発者と繋がりたい
+#個人開発 #YouTube #個人開発者と繋がりたい
 ```
 
 ### ルール
@@ -109,11 +110,14 @@ https://github.com/harness17/youtube-schedule
 
 ## 5. develop との同期
 
-master への変更（README 更新など）を develop にも反映する。
+リリースのたびに master（リリース用マージコミットを含む）を develop に反映する。署名行の扱いは `/release` スキル冒頭の説明に従う。
 
 ```bash
 git checkout develop
-git merge --no-ff master -m "chore: sync develop with master (vX.X.X)"
+git merge --no-ff master -m "chore: sync develop with master (vX.X.X)
+
+<Co-Authored-By 行>"
 git push origin develop
-git checkout master
 ```
+
+同期後、マージ済みの feature ブランチを削除する（手順は `/release` スキルの手順 11）。
